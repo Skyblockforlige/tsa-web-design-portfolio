@@ -1,0 +1,1850 @@
+<!doctype html>
+<!--
+  ============================================================
+  Personal Portfolio — Texas TSA HP22000 (Webpage Design: Individual)
+  ------------------------------------------------------------
+  Hand-written HTML, CSS and vanilla JavaScript. No frameworks,
+  no build step: open index.html directly or serve the folder.
+
+  File map
+    index.html          Page structure (this file)
+    css/styles.css      Design tokens, layout, components, themes
+    js/content.js       ALL editable text: name, projects, skills
+    js/settings.js      Theme / motion / text-size preferences
+    js/lens.js          Hero "source lens" interaction
+    js/covers.js        Generative SVG cover art for projects
+    js/work.js          Project index: filter, search, detail dialog
+    js/contact.js       Contact form validation
+    js/main.js          Fills the page from content.js, wires it all up
+  ============================================================
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio</title>
+  <meta name="description" content="Student developer portfolio: selected projects, skills, and contact.">
+
+  <!-- Apply saved theme before first paint so the page never flashes the wrong colors. -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('pf-settings') || '{}');
+        var t = s.theme || 'system';
+        if (t === 'system') {
+          t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = t;
+        if (s.largeText) document.documentElement.dataset.text = 'large';
+        if (s.reduceMotion) document.documentElement.dataset.motion = 'reduce';
+      } catch (e) { /* storage blocked: defaults apply */ }
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,300..600&family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+/* ==============================================================
+   styles.css
+   --------------------------------------------------------------
+   1. Design tokens (color, type, spacing) + light theme
+   2. Base / reset
+   3. Utilities (skip link, visually-hidden, buttons)
+   4. Header, navigation, display settings
+   5. Hero + source lens
+   6. Section heads
+   7. Work index, filters, project dialog
+   8. About, skills, timeline
+   9. Terminal
+   10. Contact form
+   11. Footer
+   12. Motion preferences
+   ============================================================== */
+
+/* ---------- 1. Design tokens ---------- */
+:root {
+  /* Palette: night sky over the Gulf, one warm amber signal. */
+  --night: #070b14;        /* page background, a blue-black, not neutral */
+  --night-2: #0d1424;      /* raised surfaces */
+  --night-3: #16203a;      /* borders / hover */
+  --glow: #2e5bff;         /* deep blue light source in the hero */
+  --star: #eef1f7;         /* primary text */
+  --slate: #8c95ab;        /* secondary text (5.9:1 on --night) */
+  --amber: #f4b740;        /* the one accent */
+  --danger: #ff7a7a;
+  --ok: #5fd39a;
+
+  /* Semantic roles (components only use these) */
+  --bg: var(--night);
+  --surface: var(--night-2);
+  --line: var(--night-3);
+  --text: var(--star);
+  --muted: var(--slate);
+  --accent: var(--amber);
+  --accent-ink: #1a1203;   /* text placed on the accent */
+  --link: #9db4ff;
+  --lens-bg: #0a1430;
+  --lens-grid: rgba(110, 145, 255, 0.14);
+  --focus: var(--amber);
+
+  /* Type */
+  --font-sans: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  /* Modular scale (ratio 1.25) from a 1rem base */
+  --step--1: 0.85rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.563rem;
+  --step-3: clamp(1.8rem, 1.4rem + 1.6vw, 2.441rem);
+  --step-4: clamp(2.2rem, 1.5rem + 3vw, 3.815rem);
+  --step-hero: clamp(3.4rem, 1rem + 12.5vw, 12.5rem);
+
+  /* Space */
+  --gutter: clamp(1rem, 0.5rem + 3vw, 3.5rem);
+  --section: clamp(5rem, 3rem + 8vw, 10rem);
+  --radius-s: 6px;
+  --radius-m: 14px;
+
+  --max: 1320px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: dark;
+}
+
+/* Light theme: same structure, daylight values. */
+:root[data-theme='light'] {
+  --bg: #f3f5fa;
+  --surface: #ffffff;
+  --line: #d9deea;
+  --text: #0a1020;
+  --muted: #4f5870;       /* 7:1 on --bg */
+  --accent: #a86a00;      /* darker amber so it passes contrast on light */
+  --accent-ink: #ffffff;
+  --link: #2340b8;
+  --glow: #7c9bff;
+  --lens-bg: #e6ecff;
+  --lens-grid: rgba(35, 64, 184, 0.12);
+  --focus: #2340b8;
+  color-scheme: light;
+}
+
+:root[data-text='large'] { font-size: 118.75%; }
+
+/* ---------- 2. Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+h1, h2, h3, h4 { margin: 0; line-height: 1.1; font-weight: 700; }
+p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img, svg { display: block; max-width: 100%; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection { background: var(--accent); color: var(--accent-ink); }
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+/* ---------- 3. Utilities ---------- */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem; top: -4rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  border-radius: var(--radius-s);
+}
+.skip-link:focus { top: 1rem; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.15s var(--ease-out), background-color 0.2s, border-color 0.2s;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { background: color-mix(in srgb, var(--accent) 85%, white); }
+.btn-quiet { background: transparent; border-color: var(--line); color: var(--text); }
+.btn-quiet:hover { border-color: var(--muted); }
+
+/* Page-width wrapper applied to every top-level block */
+.site-header, .hero, .work, .about, .contact, .site-footer {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* ---------- 4. Header ---------- */
+.site-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+
+.brand {
+  color: var(--text);
+  font-weight: 800;
+  font-size: var(--step-1);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  margin-right: auto;
+}
+
+.nav-list { display: flex; gap: 0.25rem; }
+.nav-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 500;
+  border-radius: 999px;
+  transition: color 0.2s, background-color 0.2s;
+}
+.nav-list a:hover, .nav-list a[aria-current='true'] { color: var(--text); background: var(--surface); }
+
+.nav-toggle { display: none; }
+
+.settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 500;
+}
+.settings-btn:hover { border-color: var(--muted); }
+
+.settings {
+  position: absolute;
+  right: var(--gutter);
+  top: calc(100% - 0.5rem);
+  width: min(300px, calc(100vw - 2rem));
+  padding: 1.25rem;
+  display: grid;
+  gap: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.55);
+}
+.settings[hidden] { display: none; }
+.settings fieldset { border: 0; padding: 0; margin: 0; }
+.settings legend { font-weight: 600; margin-bottom: 0.5rem; }
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.segmented label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border-radius: 999px;
+  font-size: var(--step--1);
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--muted);
+}
+.segmented input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.segmented label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  cursor: pointer;
+}
+.switch input {
+  appearance: none;
+  order: 2;
+  width: 46px; height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.2s var(--ease-out);
+}
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+
+/* ---------- 5. Hero + source lens ---------- */
+.hero {
+  position: relative;
+  min-height: calc(100svh - 92px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 2rem 3rem;
+  isolation: isolate;
+}
+
+/* The blue light source behind the headline, plus film grain. */
+.hero-glow {
+  position: absolute;
+  z-index: -1;
+  inset: -10% -30% -10% 20%;
+  background:
+    radial-gradient(closest-side at 60% 40%, color-mix(in srgb, var(--glow) 55%, transparent), transparent 75%),
+    radial-gradient(closest-side at 85% 75%, color-mix(in srgb, var(--glow) 25%, transparent), transparent 70%);
+  filter: blur(20px);
+  opacity: 0.8;
+  pointer-events: none;
+}
+/* Film grain over the whole viewport (fixed, so it never shows an edge). */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: 0.06;
+}
+:root[data-theme='light'] body::after { opacity: 0.04; }
+
+.hero-stage {
+  --lx: 30%;              /* lens x, set by lens.js */
+  --ly: 35%;              /* lens y */
+  --lr: clamp(70px, 11vw, 150px); /* lens radius */
+  position: relative;
+  cursor: none;
+  touch-action: pan-y;
+  border-radius: var(--radius-m);
+}
+.hero-stage:focus-visible { outline-offset: 12px; }
+
+/* Shared headline grid. Both layers use identical geometry so the
+   code layer lines up letter-for-letter with the designed layer. */
+.hero-title, .hero-source {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto;
+  font-size: var(--step-hero);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+}
+.ht-1, .hs-1 { grid-column: 1; grid-row: 1; }
+.ht-accent, .hs-accent {
+  grid-column: 2; grid-row: 1;
+  align-self: end;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 0.62em;
+  letter-spacing: -0.02em;
+  padding-right: 0.15em;
+  transform: translateY(0.35em);
+}
+.ht-2, .hs-2 { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
+
+.hero-title .ht-accent { color: var(--accent); }
+
+/* Code layer: same words drawn as an "inspect element" wireframe. */
+.hero-source {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  pointer-events: none;
+  background-color: var(--lens-bg);
+  background-image:
+    linear-gradient(var(--lens-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lens-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  clip-path: circle(var(--lr) at var(--lx) var(--ly));
+}
+.hero-source > span { position: relative; }
+.hero-source b {
+  font-weight: inherit;
+  -webkit-text-stroke: 1.5px var(--text);
+  /* Chromatic split: the lens "refracts" the letters. */
+  text-shadow: -0.02em 0 0 rgba(255, 64, 96, 0.3), 0.02em 0 0 rgba(64, 200, 255, 0.3);
+  outline: 1px dashed color-mix(in srgb, var(--glow) 70%, var(--text));
+  outline-offset: 0.04em;
+  background: color-mix(in srgb, var(--glow) 12%, transparent);
+}
+.hero-source .hs-accent b {
+  -webkit-text-stroke-color: var(--accent);
+}
+.hero-source i {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 600;
+  font-size: max(12px, 0.11em);
+  letter-spacing: 0;
+  line-height: 1;
+  color: var(--accent);
+  white-space: nowrap;
+}
+/* Tag positions: opening tags sit above-left, closing tags after. */
+.hs-1 i { left: 0; top: -1.3em; }
+.hs-accent i:first-child { left: 0; top: -1.6em; }
+.hs-accent i:last-child { right: 0; bottom: -1.4em; }
+.hs-2 i { right: 0; bottom: -1.3em; }
+
+.lens-ring {
+  position: absolute;
+  left: var(--lx);
+  top: var(--ly);
+  width: calc(var(--lr) * 2);
+  height: calc(var(--lr) * 2);
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1.5px solid color-mix(in srgb, var(--text) 70%, transparent);
+  box-shadow:
+    inset 0 0 0 6px color-mix(in srgb, var(--text) 6%, transparent),
+    inset 0 18px 40px -20px color-mix(in srgb, white 35%, transparent),
+    0 20px 60px -10px rgba(0, 0, 0, 0.5);
+}
+
+.lens-hint {
+  margin-top: 2.5rem;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.hero-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, max-content));
+  gap: 1rem 3.5rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.hero-facts dt { color: var(--muted); font-size: var(--step--1); }
+.hero-facts dd { margin: 0.15rem 0 0; font-weight: 500; }
+
+/* ---------- 6. Section heads ---------- */
+.work, .about, .contact { padding-block: var(--section) 0; }
+
+.section-head {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+.section-head h2 {
+  font-size: var(--step-4);
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+.section-lede { color: var(--muted); max-width: 52ch; font-size: var(--step-1); line-height: 1.45; }
+
+/* ---------- 7. Work index ---------- */
+.work-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.filter {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+.filter:hover { color: var(--text); border-color: var(--muted); }
+.filter[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.filter .count { opacity: 0.6; margin-left: 0.35rem; font-variant-numeric: tabular-nums; }
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  flex: 0 1 300px;
+}
+.search:focus-within { border-color: var(--text); }
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  color: var(--text);
+  min-height: 42px;
+}
+.search input::placeholder { color: var(--muted); }
+
+.work-count { color: var(--muted); font-size: var(--step--1); margin-bottom: 0.5rem; }
+
+.work-list { border-top: 1px solid var(--line); }
+
+.work-item { border-bottom: 1px solid var(--line); }
+.work-item[hidden] { display: none; }
+
+.work-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  align-items: center;
+  gap: 1.5rem;
+  width: 100%;
+  padding: 1.6rem 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.work-year { color: var(--muted); font-variant-numeric: tabular-nums; }
+.work-title {
+  font-size: var(--step-3);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  transition: color 0.2s, transform 0.35s var(--ease-out);
+}
+.work-summary { display: block; margin-top: 0.4rem; color: var(--muted); max-width: 60ch; }
+.work-type { color: var(--muted); font-size: var(--step--1); white-space: nowrap; }
+
+/* Floating cover that follows the pointer on hover (desktop only). */
+.work-peek {
+  position: fixed;
+  z-index: 30;
+  left: 0; top: 0;
+  width: 280px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.85;
+  transition: opacity 0.2s, scale 0.3s var(--ease-out);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
+}
+.work-peek.is-on { opacity: 1; scale: 1; }
+.work-peek svg { width: 100%; height: 100%; }
+
+@media (hover: hover) {
+  .work-row:hover .work-title { color: var(--accent); transform: translateX(0.4rem); }
+}
+
+.work-empty {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: 3rem 0;
+  color: var(--muted);
+}
+
+/* Project dialog */
+.project-dialog {
+  width: min(880px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+}
+.project-dialog::backdrop { background: rgba(3, 6, 14, 0.7); backdrop-filter: blur(6px); }
+.project-dialog[open] { animation: dialog-in 0.35s var(--ease-out); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+
+.pd-inner { position: relative; }
+.pd-close {
+  position: absolute;
+  top: 1rem; right: 1rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+}
+.pd-cover { aspect-ratio: 21 / 8; }
+.pd-cover svg { width: 100%; height: 100%; }
+.pd-body { padding: clamp(1.5rem, 4vw, 3rem); display: grid; gap: 0.75rem; }
+.pd-meta { color: var(--muted); font-size: var(--step--1); }
+.pd-body h3 { font-size: var(--step-4); letter-spacing: -0.035em; }
+.pd-summary { font-size: var(--step-1); line-height: 1.45; max-width: 55ch; margin-bottom: 1rem; }
+.pd-body h4 { font-size: var(--step-0); margin-top: 1rem; }
+.pd-body p { max-width: 65ch; color: var(--muted); }
+.pd-body .pd-credit {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-left: 2px solid var(--accent);
+  background: var(--bg);
+  font-size: var(--step--1);
+}
+.pd-link { justify-self: start; margin-top: 0.75rem; }
+.pd-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tag-list li {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: var(--step--1);
+}
+
+/* ---------- 8. About ---------- */
+.about-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: clamp(2rem, 6vw, 6rem);
+}
+.about-bio { display: grid; gap: 1.25rem; font-size: var(--step-1); line-height: 1.5; max-width: 38ch; }
+.about-bio p:first-child { font-size: var(--step-2); line-height: 1.35; letter-spacing: -0.01em; }
+
+.about-skills h3, .timeline-title { font-size: var(--step-1); margin-bottom: 1.25rem; }
+.skill-group { padding: 1rem 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 7rem 1fr; gap: 1rem; }
+.skill-group h4 { font-size: var(--step--1); color: var(--muted); font-weight: 500; padding-top: 0.35rem; }
+
+.timeline-title { margin-top: clamp(3rem, 6vw, 5rem); }
+.timeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1.5rem;
+}
+.timeline li { padding-top: 1.25rem; border-top: 2px solid var(--line); position: relative; }
+.timeline li::before {
+  content: '';
+  position: absolute;
+  top: -7px; left: 0;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--accent);
+}
+.timeline li:last-child::before { background: var(--accent); }
+.tl-year { font-family: var(--font-serif); font-style: italic; font-size: var(--step-2); color: var(--accent); }
+.tl-title { font-weight: 600; margin: 0.4rem 0 0.3rem; }
+.tl-text { color: var(--muted); font-size: var(--step--1); line-height: 1.5; }
+
+/* ---------- 10. Contact ---------- */
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: clamp(2rem, 6vw, 6rem);
+  align-items: start;
+}
+.contact-intro h2 { font-size: var(--step-4); letter-spacing: -0.035em; margin-bottom: 1.25rem; }
+.contact-intro p { color: var(--muted); font-size: var(--step-1); line-height: 1.45; max-width: 36ch; }
+
+.contact-intro .contact-alt { margin-top: 1rem; font-size: var(--step-0); }
+.contact-form { display: grid; gap: 1.25rem; }
+.field { display: grid; gap: 0.4rem; }
+.field label { font-weight: 600; }
+.field input, .field select, .field textarea {
+  width: 100%;
+  min-height: 50px;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color 0.2s;
+}
+.field textarea { resize: vertical; min-height: 140px; line-height: 1.5; }
+.field input:hover, .field select:hover, .field textarea:hover { border-color: var(--muted); }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--text); outline: 2px solid var(--focus); outline-offset: 1px; }
+.field [aria-invalid='true'] { border-color: var(--danger); }
+.field-hint { color: var(--muted); font-size: var(--step--1); }
+.field-error { color: var(--danger); font-size: var(--step--1); font-weight: 500; }
+.field-error:empty { display: none; }
+:root[data-theme='light'] { --danger: #c22a2a; --ok: #13804c; }
+
+.contact-form .btn { justify-self: start; }
+.form-status { font-weight: 500; }
+.form-status.ok { color: var(--ok); }
+
+/* ---------- 11. Footer ---------- */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: var(--section);
+  padding-block: 2rem 2.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.to-top { color: var(--text); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .about-grid, .contact { grid-template-columns: 1fr; }
+  .timeline { grid-template-columns: 1fr 1fr; row-gap: 2.5rem; }
+  .pd-columns { grid-template-columns: 1fr; gap: 0; }
+}
+
+@media (max-width: 720px) {
+  .nav-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px; height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+  .nav-toggle-bars, .nav-toggle-bars::before {
+    display: block;
+    width: 16px; height: 2px;
+    background: currentColor;
+    position: relative;
+    transition: transform 0.2s;
+  }
+  .nav-toggle-bars::before { content: ''; position: absolute; top: 5px; }
+  .nav-toggle-bars { transform: translateY(-2.5px); }
+  .nav-toggle[aria-expanded='true'] .nav-toggle-bars { transform: rotate(45deg); }
+  .nav-toggle[aria-expanded='true'] .nav-toggle-bars::before { transform: translateY(-5px) rotate(-90deg); }
+
+  .nav-list {
+    position: absolute;
+    left: var(--gutter); right: var(--gutter);
+    top: calc(100% - 0.5rem);
+    flex-direction: column;
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    display: none;
+  }
+  .nav-list.is-open { display: flex; }
+  .nav-list a { width: 100%; min-height: 48px; }
+
+  .settings-btn span { display: none; }
+  .settings-btn { width: 44px; padding: 0; justify-content: center; }
+
+  .hero { min-height: auto; padding-block: 3rem 2rem; }
+  .hero-stage { cursor: auto; }
+  /* Not enough width for the accent beside "Student": stack in a zig-zag. */
+  .hero-title, .hero-source { grid-template-columns: 1fr; font-size: clamp(2.6rem, 15vw, 6rem); }
+  .ht-accent, .hs-accent { grid-column: 1; grid-row: 2; justify-self: center; transform: none; margin: 0.1em 0 0.2em; font-size: 0.7em; }
+  .ht-2, .hs-2 { grid-row: 2; }
+  .hero-facts { grid-template-columns: 1fr 1fr; }
+  .hero-facts div:last-child { grid-column: 1 / -1; }
+
+  .work-row { grid-template-columns: 1fr; gap: 0.4rem; padding: 1.25rem 0; }
+  .work-type { order: -1; }
+  .work-year { display: none; }
+  .search { flex-basis: 100%; }
+
+  .timeline { grid-template-columns: 1fr; }
+  .skill-group { grid-template-columns: 1fr; gap: 0.5rem; }
+
+}
+
+/* ---------- 12. Motion preferences ---------- */
+/* One orchestrated page-load moment: the headline assembles. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduce']) .ht-line,
+  :root:not([data-motion='reduce']) .ht-accent {
+    animation: rise 1s var(--ease-out) both;
+  }
+  :root:not([data-motion='reduce']) .ht-accent { animation-delay: 0.35s; animation-name: rise-accent; }
+  :root:not([data-motion='reduce']) .ht-2 { animation-delay: 0.15s; }
+  :root:not([data-motion='reduce']) .lens-ring,
+  :root:not([data-motion='reduce']) .hero-source { animation: lens-in 0.8s 0.7s var(--ease-out) both; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(0.25em); } }
+@keyframes rise-accent { from { opacity: 0; transform: translateY(0.7em); } }
+@keyframes lens-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+:root[data-motion='reduce'] { scroll-behavior: auto; }
+:root[data-motion='reduce'] *, :root[data-motion='reduce'] *::before, :root[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+</style>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23070B14'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23F4B740' stroke-width='3'/%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ===================== Header / navigation ===================== -->
+  <header class="site-header" id="top">
+    <a class="brand" href="#top" data-bind="name">Your Name</a>
+
+    <nav class="nav" aria-label="Primary">
+      <button class="nav-toggle" aria-expanded="false" aria-controls="nav-list">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+        <span class="visually-hidden">Menu</span>
+      </button>
+      <ul class="nav-list" id="nav-list">
+        <li><a href="#work">Work</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+
+    <button class="settings-btn" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+      <span>Display</span>
+    </button>
+
+    <!-- Display settings popover (theme, motion, text size) -->
+    <div class="settings" id="settings" role="dialog" aria-label="Display settings" hidden>
+      <fieldset>
+        <legend>Theme</legend>
+        <div class="segmented">
+          <label><input type="radio" name="theme" value="system"> System</label>
+          <label><input type="radio" name="theme" value="dark"> Dark</label>
+          <label><input type="radio" name="theme" value="light"> Light</label>
+        </div>
+      </fieldset>
+      <label class="switch"><input type="checkbox" name="reduceMotion"> <span>Reduce motion</span></label>
+      <label class="switch"><input type="checkbox" name="largeText"> <span>Larger text</span></label>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===================== Hero with source lens ===================== -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-glow" aria-hidden="true"></div>
+
+      <div class="hero-stage" id="lens-stage">
+        <!-- Layer 1: the designed headline everyone reads -->
+        <h1 class="hero-title" id="hero-title">
+          <span class="ht-line ht-1" data-bind="heroLine1">Student</span>
+          <span class="ht-line ht-2" data-bind="heroLine2">Developer</span>
+        </h1>
+
+        <!-- Layer 2: the same headline rendered as its own source code.
+             Only visible inside the lens (clip-path circle set by lens.js). -->
+        <div class="hero-source" aria-hidden="true">
+          <span class="hs-line hs-1"><i>&lt;h1&gt;</i><b data-bind="heroLine1">Student</b></span>
+          <span class="hs-line hs-2"><b data-bind="heroLine2">Developer</b><i>&lt;/h1&gt;</i></span>
+        </div>
+
+        <div class="lens-ring" aria-hidden="true"></div>
+      </div>
+
+      <p class="lens-hint" id="lens-hint">Move the lens over the headline to see the code underneath.</p>
+
+      <dl class="hero-facts">
+        <div><dt>Focus</dt><dd data-bind="focus">AI, robotics, and machine learning</dd></div>
+        <div><dt>Based in</dt><dd data-bind="location">Texas</dd></div>
+        <div><dt>Grade</dt><dd data-bind="grade">Grade 10</dd></div>
+      </dl>
+    </section>
+
+    <!-- ===================== Selected work ===================== -->
+    <section class="work" id="work" aria-labelledby="work-title">
+      <div class="section-head">
+        <h2 id="work-title">Selected work</h2>
+        <p class="section-lede">Things I've designed and built, mostly for problems I ran into myself.</p>
+      </div>
+
+      <div class="work-controls">
+        <div class="filters" role="group" aria-label="Filter projects by type" id="filters">
+          <!-- Filter buttons are generated from project tags in work.js -->
+        </div>
+        <label class="search">
+          <span class="visually-hidden">Search projects</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input type="search" id="work-search" placeholder="Search by name or tool" autocomplete="off">
+        </label>
+      </div>
+
+      <p class="work-count" id="work-count" aria-live="polite"></p>
+      <ol class="work-list" id="work-list"><!-- rows rendered by work.js --></ol>
+      <div class="work-empty" id="work-empty" hidden>
+        <p>No projects match that search.</p>
+        <button class="btn btn-quiet" type="button" id="work-reset">Clear filters</button>
+      </div>
+    </section>
+
+    <!-- Project detail dialog (native <dialog> gives focus trapping + Esc for free) -->
+    <dialog class="project-dialog" id="project-dialog" aria-labelledby="pd-title">
+      <div class="pd-inner">
+        <button class="pd-close" type="button" data-close aria-label="Close project details">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <div class="pd-cover" id="pd-cover"></div>
+        <div class="pd-body">
+          <p class="pd-meta" id="pd-meta"></p>
+          <h3 id="pd-title"></h3>
+          <p class="pd-summary" id="pd-summary"></p>
+          <div class="pd-columns">
+            <div>
+              <h4>The problem</h4>
+              <p id="pd-problem"></p>
+            </div>
+            <div>
+              <h4>What I built</h4>
+              <p id="pd-solution"></p>
+            </div>
+          </div>
+          <h4>Built with</h4>
+          <ul class="tag-list" id="pd-stack"></ul>
+          <h4>Result</h4>
+          <p id="pd-result"></p>
+          <p class="pd-credit" id="pd-credit" hidden></p>
+          <a class="btn btn-quiet pd-link" id="pd-link" href="#" target="_blank" rel="noopener" hidden>View the code on GitHub</a>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- ===================== About ===================== -->
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="section-head">
+        <h2 id="about-title">About</h2>
+      </div>
+      <div class="about-grid">
+        <div class="about-bio" id="about-bio"><!-- paragraphs from content.js --></div>
+
+        <div class="about-skills">
+          <h3>Tools I use</h3>
+          <div id="skills"><!-- skill groups from content.js --></div>
+        </div>
+      </div>
+
+      <h3 class="timeline-title">Highlights</h3>
+      <ol class="timeline" id="timeline"><!-- timeline from content.js --></ol>
+    </section>
+
+    <!-- ===================== Contact ===================== -->
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <div class="contact-intro">
+        <h2 id="contact-title">Let's build something</h2>
+        <p class="contact-alt">Browse the <a id="github-link" href="https://github.com/Skyblockforlige/koolhere" target="_blank" rel="noopener">Koolhere repository on GitHub</a>.</p>
+      </div>
+
+      
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a href="#top" class="to-top">Back to top</a>
+  </footer>
+
+  <!-- Scripts load in dependency order. Plain scripts (not modules) so the
+       site also works when opened straight from the file system. -->
+  <script>
+/* ==============================================================
+   content.js — every piece of editable text on the site.
+   --------------------------------------------------------------
+   To update the portfolio, edit ONLY this file. The page reads
+   from window.CONTENT when it loads (see main.js), so no HTML
+   needs to change.
+   ============================================================== */
+
+window.CONTENT = {
+  // ---- Identity --------------------------------------------------
+  name: 'Maahir Shah',
+  github: 'https://github.com/Skyblockforlige/koolhere',
+  focus: 'AI, robotics, and machine learning',
+  location: 'Texas',
+  grade: 'Grade 10',
+
+  // ---- Hero headline (three parts, see the lens in lens.js) -------
+  heroLine1: 'Student',
+  heroLine2: 'Developer',
+
+  // ---- About -----------------------------------------------------
+  bio: [
+    "I'm a 10th grader in Houston who builds software that leaves the screen: robots that write, agents that answer, and machines that drive themselves.",
+    "My handwriting robot turns typed text into real pen-on-paper letters, and businesses across Houston now use it. I also build AI systems with retrieval and routing, like a customer-support agent that knows when to hand off to a human.",
+    "I program for FTC robotics team 14503, which made it to the FIRST World Championship."
+  ],
+
+  // Skills grouped by what they're used for, not by a fake percentage.
+  skills: [
+    { group: 'Languages', items: ['Python', 'Java', 'JavaScript', 'HTML', 'CSS'] },
+    { group: 'AI and ML', items: ['TensorFlow', 'LangGraph', 'FAISS', 'OpenAI API', 'RAG', 'RNNs'] },
+    { group: 'Web', items: ['Flask', 'REST APIs', 'Responsive layout', 'Accessibility'] },
+    { group: 'Hardware', items: ['AxiDraw pen plotter', 'FTC SDK', 'Pedro Pathing', 'Odometry'] },
+    { group: 'Tools', items: ['Git and GitHub', 'VS Code', 'Chrome DevTools'] }
+  ],
+
+  // Highlights. `year` is optional; leave it out and none is shown.
+  timeline: [
+    { title: 'FTC team 14503 at Worlds', text: 'Our robotics team qualified for the FIRST World Championship.' },
+    { title: 'Handwriting robot in business use', text: 'Multiple Houston businesses send letters written by my robot.' },
+    { title: 'Built an agentic RAG system', text: 'ShopUNow, a personal project in AI customer support.' },
+    { title: 'Competing in Texas TSA', text: 'Built this portfolio by hand for the Webpage Design event.' }
+  ],
+
+  // ---- Projects --------------------------------------------------
+  // `type` drives the filter buttons. `stack` lists the tools used.
+  // `hue` picks the base color of the generated cover art (0-360).
+  // Optional: `credit` (open-source work this builds on), `link`.
+  projects: [
+    {
+      id: 'handwriting-robot',
+      title: 'Handwriting Robot',
+      year: '2026',
+      type: 'Hardware',
+      hue: 42,
+      summary: 'A robot that writes letters by hand, now used by multiple businesses across Houston.',
+      problem: 'Handwritten notes get opened and read, but writing hundreds of them by hand is slow. Printed "handwriting" fonts look fake because every letter is identical.',
+      solution: 'I took an open-source neural network that generates realistic handwriting and built a full system around it. A Flask API takes the text, wraps it to fit the card, and has the model write each line in a chosen style. Natural variation keeps every letter slightly different, and the strokes are sent to an AxiDraw pen plotter that writes with a real pen on real paper.',
+      stack: ['Python', 'TensorFlow', 'Recurrent neural network', 'Flask', 'AxiDraw pen plotter'],
+      result: 'In use by multiple businesses across Houston for customer letters and thank-you cards.',
+      credit: 'Built on the open-source handwriting-synthesis model by sjvasquez, based on Alex Graves\' research on generating sequences with recurrent neural networks.',
+      link: 'https://github.com/Skyblockforlige/handwriting-synthesis'
+    },
+    {
+      id: 'shopunow',
+      title: 'ShopUNow Support Agent',
+      year: '2026',
+      type: 'AI',
+      hue: 228,
+      summary: 'A personal project: an AI support agent that routes questions to the right department and hands upset customers to a human.',
+      problem: 'A basic chatbot answers every question the same way. It can\'t tell a billing question from a shipping one, and it keeps talking to frustrated customers who really need a person.',
+      solution: 'A router-based agentic RAG system. Each message is checked for sentiment and routed to a department. The agent retrieves answers from that department\'s documents through a FAISS vector index, and negative or unresolved conversations escalate to a human.',
+      stack: ['Python', 'LangGraph', 'FAISS', 'OpenAI API', 'Retrieval-augmented generation'],
+      result: 'Questions reach the right department\'s knowledge, and upset customers reach a person instead of a loop.'
+    },
+    {
+      id: 'ftc-14503',
+      title: 'FTC 14503 Autonomous',
+      year: '2025',
+      type: 'Hardware',
+      hue: 145,
+      summary: 'Autonomous code for FTC team 14503, which made it to the FIRST World Championship.',
+      problem: 'Hand-tuned autonomous routines drift, and they break whenever the field setup or the robot changes.',
+      solution: 'I set up the Pedro Pathing follower with Panels for live tuning, then wrote autonomous routines as smooth Bezier paths that the robot follows using odometry.',
+      stack: ['Java', 'FTC SDK', 'Pedro Pathing', 'Panels', 'Odometry'],
+      result: 'Team 14503 qualified for the FIRST World Championship.',
+      credit: 'Built on the open-source Pedro Pathing library and its official Quickstart.',
+      link: 'https://github.com/Skyblockforlige/Quickstart'
+    }
+  ]
+};
+
+</script>
+  <script>
+/* ==============================================================
+   settings.js — display preferences (theme, motion, text size)
+   --------------------------------------------------------------
+   Stores choices in localStorage so they survive a reload. Every
+   storage call is wrapped in try/catch because private browsing
+   or blocked cookies can make localStorage throw; the site must
+   still work, it just won't remember.
+
+   Exposes window.Settings so other features (the terminal's
+   `theme` command, the lens) can read and change preferences.
+   ============================================================== */
+
+window.Settings = (function () {
+  'use strict';
+
+  var KEY = 'pf-settings';
+  var root = document.documentElement;
+  var listeners = [];
+  var systemLight = window.matchMedia('(prefers-color-scheme: light)');
+  var systemReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Current state, filled from storage below.
+  var state = { theme: 'system', reduceMotion: false, largeText: false };
+
+  function load() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+      Object.keys(state).forEach(function (k) {
+        if (k in saved) state[k] = saved[k];
+      });
+    } catch (e) { /* ignore: defaults stay */ }
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  /** Resolve "system" to an actual theme name. */
+  function resolvedTheme() {
+    if (state.theme === 'system') return systemLight.matches ? 'light' : 'dark';
+    return state.theme;
+  }
+
+  /** True when motion should be minimized (OS setting OR site toggle). */
+  function motionReduced() {
+    return state.reduceMotion || systemReduce.matches;
+  }
+
+  /** Push the state onto <html> data attributes, which the CSS reads. */
+  function apply() {
+    root.dataset.theme = resolvedTheme();
+    if (state.largeText) root.dataset.text = 'large'; else delete root.dataset.text;
+    if (state.reduceMotion) root.dataset.motion = 'reduce'; else delete root.dataset.motion;
+    listeners.forEach(function (fn) { fn(state); });
+  }
+
+  function set(key, value) {
+    state[key] = value;
+    save();
+    apply();
+    syncForm();
+  }
+
+  // ---- Popover UI ------------------------------------------------
+  var btn, panel;
+
+  /** Reflect state in the form controls (e.g. after the terminal changes it). */
+  function syncForm() {
+    if (!panel) return;
+    panel.querySelectorAll('input[name="theme"]').forEach(function (r) {
+      r.checked = r.value === state.theme;
+    });
+    panel.querySelector('input[name="reduceMotion"]').checked = state.reduceMotion;
+    panel.querySelector('input[name="largeText"]').checked = state.largeText;
+  }
+
+  function open() {
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    // Move focus into the panel so keyboard users land on the first control.
+    var first = panel.querySelector('input:checked') || panel.querySelector('input');
+    if (first) first.focus();
+  }
+
+  function close(returnFocus) {
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (returnFocus) btn.focus();
+  }
+
+  function initUI() {
+    btn = document.querySelector('.settings-btn');
+    panel = document.getElementById('settings');
+    if (!btn || !panel) return;
+
+    syncForm();
+
+    btn.addEventListener('click', function () {
+      if (panel.hidden) open(); else close(false);
+    });
+
+    panel.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.name === 'theme') set('theme', t.value);
+      else if (t.type === 'checkbox') set(t.name, t.checked);
+    });
+
+    // Close on Escape or when clicking anywhere outside.
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden) close(true);
+    });
+    document.addEventListener('click', function (e) {
+      if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) close(false);
+    });
+  }
+
+  // Follow OS changes live when the user picked "System".
+  systemLight.addEventListener('change', function () { if (state.theme === 'system') apply(); });
+  systemReduce.addEventListener('change', apply);
+
+  load();
+  apply();
+
+  return {
+    initUI: initUI,
+    get: function (k) { return state[k]; },
+    set: set,
+    resolvedTheme: resolvedTheme,
+    motionReduced: motionReduced,
+    onChange: function (fn) { listeners.push(fn); }
+  };
+})();
+
+</script>
+  <script>
+/* ==============================================================
+   covers.js — generative cover art for each project
+   --------------------------------------------------------------
+   Every project gets an original SVG illustration computed from
+   its id and hue, so the site has no stock images and no
+   copyright risk. The same id always produces the same picture
+   because the random numbers come from a seeded generator.
+
+   Composition: a dark color field, layered "contour" waves
+   (like a topographic map), a dot grid, and a lens circle that
+   echoes the hero.
+   ============================================================== */
+
+window.Covers = (function () {
+  'use strict';
+
+  /** Turn a string into a 32-bit integer seed (FNV-1a hash). */
+  function hash(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  /** Mulberry32: a tiny, fast, seeded pseudo-random number generator. */
+  function rng(seed) {
+    return function () {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * Build one wave path across the width.
+   * Sums two sine waves with random frequency/phase for an organic line.
+   */
+  function wavePath(rand, w, baseY, amp) {
+    var f1 = 1 + rand() * 2.5, f2 = 3 + rand() * 4;
+    var p1 = rand() * Math.PI * 2, p2 = rand() * Math.PI * 2;
+    var pts = [];
+    for (var x = -10; x <= w + 10; x += 10) {
+      var t = x / w;
+      var y = baseY +
+        Math.sin(t * Math.PI * f1 + p1) * amp +
+        Math.sin(t * Math.PI * f2 + p2) * amp * 0.3;
+      pts.push(x + ',' + y.toFixed(1));
+    }
+    return 'M' + pts.join(' L');
+  }
+
+  /**
+   * Create the SVG markup for a project.
+   * @param {{id:string, hue:number, title:string}} project
+   * @param {number} w  viewBox width
+   * @param {number} h  viewBox height
+   */
+  function render(project, w, h) {
+    w = w || 400; h = h || 300;
+    var rand = rng(hash(project.id));
+    var hue = project.hue;
+    var uid = 'c' + hash(project.id + w).toString(36); // unique ids per SVG instance
+
+    var bgA = 'hsl(' + hue + ' 55% 14%)';
+    var bgB = 'hsl(' + ((hue + 40) % 360) + ' 60% 6%)';
+    var line = 'hsl(' + hue + ' 85% 70%)';
+    var amber = '#f4b740';
+
+    var parts = [];
+    parts.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Abstract cover art for ' + project.title + '">');
+    parts.push('<defs>' +
+      '<linearGradient id="' + uid + 'g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + bgA + '"/><stop offset="1" stop-color="' + bgB + '"/></linearGradient>' +
+      '<radialGradient id="' + uid + 'r"><stop offset="0" stop-color="' + line + '" stop-opacity=".35"/><stop offset="1" stop-color="' + line + '" stop-opacity="0"/></radialGradient>' +
+      '</defs>');
+    parts.push('<rect width="' + w + '" height="' + h + '" fill="url(#' + uid + 'g)"/>');
+
+    // Soft glow somewhere in the upper half
+    var gx = w * (0.3 + rand() * 0.5), gy = h * (0.2 + rand() * 0.3);
+    parts.push('<circle cx="' + gx + '" cy="' + gy + '" r="' + (h * 0.7) + '" fill="url(#' + uid + 'r)"/>');
+
+    // Dot grid
+    var step = 20;
+    var dots = '';
+    for (var y = step; y < h; y += step) {
+      for (var x = step; x < w; x += step) {
+        dots += 'M' + x + ' ' + y + 'h.01';
+      }
+    }
+    parts.push('<path d="' + dots + '" stroke="' + line + '" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/>');
+
+    // Contour waves, fading as they go down
+    var count = 7 + Math.floor(rand() * 5);
+    var amp = h * (0.05 + rand() * 0.08);
+    for (var i = 0; i < count; i++) {
+      var baseY = h * 0.35 + (i / count) * h * 0.6;
+      var op = (0.85 - i / count * 0.6).toFixed(2);
+      parts.push('<path d="' + wavePath(rand, w, baseY, amp) + '" fill="none" stroke="' + line + '" stroke-opacity="' + op + '" stroke-width="1.4"/>');
+    }
+
+    // Lens circle with an amber marker, echoing the hero interaction
+    var lx = w * (0.2 + rand() * 0.6), ly = h * (0.3 + rand() * 0.4), lr = h * (0.14 + rand() * 0.08);
+    parts.push('<circle cx="' + lx + '" cy="' + ly + '" r="' + lr + '" fill="' + bgB + '" fill-opacity=".55" stroke="#eef1f7" stroke-opacity=".7" stroke-width="1.5"/>');
+    parts.push('<circle cx="' + lx + '" cy="' + ly + '" r="' + (lr * 0.12) + '" fill="' + amber + '"/>');
+
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
+  return { render: render };
+})();
+
+</script>
+  <script>
+/* ==============================================================
+   lens.js — the hero "source lens"
+   --------------------------------------------------------------
+   Two copies of the headline are stacked exactly on top of each
+   other (see .hero-title and .hero-source in styles.css). The top
+   copy shows the headline as its HTML source with an
+   inspect-element wireframe, and is clipped to a circle. This
+   script moves that circle by updating CSS custom properties
+   (--lx, --ly) on the stage. No layout work happens per frame,
+   only a clip-path repaint, so it stays smooth.
+
+   Input methods:
+     - Mouse / pen: the lens follows the pointer with easing.
+     - Touch: drag on the headline to move it.
+     - Keyboard: focus the headline and use the arrow keys.
+     - Idle: when nobody is steering, the lens drifts on a slow
+       figure-eight so the effect is discoverable. Idle drift
+       turns off when reduced motion is on.
+   ============================================================== */
+
+window.Lens = (function () {
+  'use strict';
+
+  var stage, hint;
+  var pos = { x: 0, y: 0 };      // where the lens is drawn
+  var target = { x: 0, y: 0 };   // where it is heading
+  var steering = false;          // true while a person controls the lens
+  var lastInput = 0;             // timestamp of last human input
+  var idleStart = 0;
+  var rafId = null;
+  var IDLE_AFTER = 2500;         // ms without input before drifting resumes
+  var EASE = 0.16;               // 0..1, higher = snappier follow
+
+  /** Write the lens position to CSS. */
+  function draw() {
+    stage.style.setProperty('--lx', pos.x.toFixed(1) + 'px');
+    stage.style.setProperty('--ly', pos.y.toFixed(1) + 'px');
+  }
+
+  /** Default resting spot: over the accent word, where the effect reads best. */
+  function restPoint() {
+    var accent = stage.querySelector('.ht-accent');
+    var s = stage.getBoundingClientRect();
+    if (!accent) return { x: s.width * 0.6, y: s.height * 0.4 };
+    var a = accent.getBoundingClientRect();
+    return { x: a.left - s.left + a.width * 0.45, y: a.top - s.top + a.height * 0.55 };
+  }
+
+  /** Figure-eight path across the headline for the idle drift. */
+  function idlePoint(t) {
+    var s = stage.getBoundingClientRect();
+    var cx = s.width * 0.5, cy = s.height * 0.5;
+    return {
+      x: cx + Math.sin(t * 0.00035) * s.width * 0.36,
+      y: cy + Math.sin(t * 0.0007) * s.height * 0.28
+    };
+  }
+
+  function tick(now) {
+    // Resume the idle drift after a pause in human input.
+    if (!steering && now - lastInput > IDLE_AFTER && !window.Settings.motionReduced()) {
+      if (!idleStart) idleStart = now;
+      var p = idlePoint(now - idleStart + 6000);
+      target.x = p.x; target.y = p.y;
+    }
+
+    // Ease toward the target (simple exponential smoothing).
+    pos.x += (target.x - pos.x) * EASE;
+    pos.y += (target.y - pos.y) * EASE;
+    draw();
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  /** Mark that a human is steering, and dismiss the hint once used. */
+  function humanInput() {
+    lastInput = performance.now();
+    idleStart = 0;
+  }
+
+  function localPoint(e) {
+    var r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function onPointerMove(e) {
+    // Touch only steers while the finger is down (otherwise the page scrolls).
+    if (e.pointerType === 'touch' && !steering) return;
+    var p = localPoint(e);
+    target.x = p.x; target.y = p.y;
+    humanInput();
+  }
+
+  function onKey(e) {
+    var step = e.shiftKey ? 60 : 20;
+    var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    var m = moves[e.key];
+    if (!m) return;
+    e.preventDefault();
+    var r = stage.getBoundingClientRect();
+    target.x = Math.max(0, Math.min(r.width, target.x + m[0]));
+    target.y = Math.max(0, Math.min(r.height, target.y + m[1]));
+    humanInput();
+  }
+
+  function init() {
+    stage = document.getElementById('lens-stage');
+    hint = document.getElementById('lens-hint');
+    if (!stage) return;
+
+    // Keyboard access: the stage becomes a focusable control.
+    stage.tabIndex = 0;
+    stage.setAttribute('role', 'group');
+    stage.setAttribute('aria-roledescription', 'source lens');
+    stage.setAttribute('aria-describedby', 'lens-hint');
+    hint.textContent = matchMedia('(hover: hover)').matches
+      ? 'Move the lens over the headline to see the code underneath. Keyboard: focus it and use the arrow keys.'
+      : 'Drag across the headline to see the code underneath.';
+
+    var start = restPoint();
+    pos.x = target.x = start.x;
+    pos.y = target.y = start.y;
+    lastInput = performance.now();
+    draw();
+
+    stage.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'touch') steering = true; });
+    stage.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') steering = false; });
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') { steering = true; onPointerMove(e); }
+    });
+    window.addEventListener('pointerup', function (e) { if (e.pointerType === 'touch') steering = false; });
+    stage.addEventListener('pointermove', onPointerMove);
+    stage.addEventListener('keydown', onKey);
+    stage.addEventListener('focus', function () { humanInput(); });
+
+    // Pause the animation loop when the hero is off screen to save battery.
+    var io = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) {
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    });
+    io.observe(stage);
+
+    // Recenter on resize so the lens never ends up outside the headline.
+    window.addEventListener('resize', function () {
+      var p = restPoint();
+      target.x = p.x; target.y = p.y;
+    });
+  }
+
+  return { init: init };
+})();
+
+</script>
+  <script>
+/* ==============================================================
+   work.js — the "Selected work" project index
+   --------------------------------------------------------------
+   - Renders one row per project from CONTENT.projects.
+   - Filter buttons are generated from each project's `type`, with
+     a live count, so adding a project never needs HTML edits.
+   - Search matches title, summary and tools (case-insensitive).
+   - Filter + search state is mirrored in the URL hash
+     (e.g. #work?type=Data&q=python) so a filtered view can be
+     shared or bookmarked and survives reload.
+   - Clicking a row opens a native <dialog> with full details.
+     <dialog> handles focus trapping and Esc to close.
+   - On mouse devices, a cover preview follows the pointer.
+   ============================================================== */
+
+window.Work = (function () {
+  'use strict';
+
+  var projects = [];
+  var state = { type: 'All', q: '' };
+  var els = {};
+
+  /** Escape text before inserting it as HTML. */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- Rendering ----------
+
+  function renderFilters() {
+    var types = ['All'];
+    projects.forEach(function (p) { if (types.indexOf(p.type) === -1) types.push(p.type); });
+
+    els.filters.innerHTML = types.map(function (t) {
+      var n = t === 'All' ? projects.length : projects.filter(function (p) { return p.type === t; }).length;
+      return '<button type="button" class="filter" data-type="' + esc(t) + '" aria-pressed="false">' +
+        esc(t) + '<span class="count" aria-hidden="true">' + n + '</span></button>';
+    }).join('');
+  }
+
+  function renderList() {
+    els.list.innerHTML = projects.map(function (p) {
+      return '<li class="work-item" data-id="' + esc(p.id) + '">' +
+        '<button type="button" class="work-row" aria-haspopup="dialog">' +
+          '<span class="work-year">' + esc(p.year) + '</span>' +
+          '<span><span class="work-title">' + esc(p.title) + '</span>' +
+          '<span class="work-summary">' + esc(p.summary) + '</span></span>' +
+          '<span class="work-type">' + esc(p.type) + '</span>' +
+        '</button></li>';
+    }).join('');
+  }
+
+  // ---------- Filtering ----------
+
+  function matches(p) {
+    if (state.type !== 'All' && p.type !== state.type) return false;
+    if (!state.q) return true;
+    var hay = (p.title + ' ' + p.summary + ' ' + p.stack.join(' ') + ' ' + p.type).toLowerCase();
+    // Every word typed must appear somewhere (so "js canvas" narrows results).
+    return state.q.toLowerCase().split(/\s+/).every(function (word) { return hay.indexOf(word) !== -1; });
+  }
+
+  function update(opts) {
+    var shown = 0;
+    els.list.querySelectorAll('.work-item').forEach(function (li) {
+      var p = byId(li.dataset.id);
+      var ok = matches(p);
+      li.hidden = !ok;
+      if (ok) shown++;
+    });
+
+    els.filters.querySelectorAll('.filter').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.type === state.type));
+    });
+
+    els.count.textContent = shown === projects.length
+      ? 'Showing all ' + shown + ' projects'
+      : 'Showing ' + shown + ' of ' + projects.length + ' projects';
+    els.empty.hidden = shown !== 0;
+
+    if (!opts || !opts.skipHash) writeHash();
+  }
+
+  // ---------- URL hash sync ----------
+
+  function writeHash() {
+    if (state.type === 'All' && !state.q) {
+      // Only clear our own params; don't hijack other in-page anchors.
+      if (location.hash.indexOf('#work?') === 0) history.replaceState(null, '', '#work');
+      return;
+    }
+    var params = new URLSearchParams();
+    if (state.type !== 'All') params.set('type', state.type);
+    if (state.q) params.set('q', state.q);
+    history.replaceState(null, '', '#work?' + params.toString());
+  }
+
+  function readHash() {
+    if (location.hash.indexOf('#work?') !== 0) return;
+    var params = new URLSearchParams(location.hash.slice(6));
+    var t = params.get('type');
+    if (t && projects.some(function (p) { return p.type === t; })) state.type = t;
+    state.q = params.get('q') || '';
+    els.search.value = state.q;
+  }
+
+  // ---------- Dialog ----------
+
+  function byId(id) {
+    for (var i = 0; i < projects.length; i++) if (projects[i].id === id) return projects[i];
+    return null;
+  }
+
+  function openProject(id) {
+    var p = byId(id);
+    if (!p) return false;
+    var d = els.dialog;
+    d.querySelector('#pd-cover').innerHTML = window.Covers.render(p, 1050, 400);
+    d.querySelector('#pd-meta').textContent = p.type + ', ' + p.year;
+    d.querySelector('#pd-title').textContent = p.title;
+    d.querySelector('#pd-summary').textContent = p.summary;
+    d.querySelector('#pd-problem').textContent = p.problem;
+    d.querySelector('#pd-solution').textContent = p.solution;
+    d.querySelector('#pd-result').textContent = p.result;
+    // Optional fields: credit for open-source work this builds on, and a code link.
+    var credit = d.querySelector('#pd-credit');
+    credit.hidden = !p.credit;
+    credit.textContent = p.credit || '';
+    var link = d.querySelector('#pd-link');
+    link.hidden = !p.link;
+    if (p.link) link.href = p.link;
+    d.querySelector('#pd-stack').innerHTML = p.stack.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    d.showModal();
+    return true;
+  }
+
+  // ---------- Hover preview (mouse only) ----------
+
+  function setupPeek() {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var peek = document.createElement('div');
+    peek.className = 'work-peek';
+    peek.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(peek);
+    var current = null;
+
+    els.list.addEventListener('pointermove', function (e) {
+      var li = e.target.closest('.work-item');
+      if (!li) return;
+      if (li.dataset.id !== current) {
+        current = li.dataset.id;
+        peek.innerHTML = window.Covers.render(byId(current), 400, 300);
+      }
+      // Keep the preview inside the viewport.
+      var x = Math.min(e.clientX + 24, innerWidth - 300);
+      var y = Math.min(e.clientY - 100, innerHeight - 230);
+      peek.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      peek.classList.add('is-on');
+    });
+    els.list.addEventListener('pointerleave', function () {
+      peek.classList.remove('is-on');
+      current = null;
+    });
+  }
+
+  // ---------- Public ----------
+
+  function init(list) {
+    projects = list;
+    els = {
+      filters: document.getElementById('filters'),
+      list: document.getElementById('work-list'),
+      count: document.getElementById('work-count'),
+      empty: document.getElementById('work-empty'),
+      search: document.getElementById('work-search'),
+      reset: document.getElementById('work-reset'),
+      dialog: document.getElementById('project-dialog')
+    };
+
+    renderFilters();
+    renderList();
+    readHash();
+    update({ skipHash: true });
+    setupPeek();
+
+    els.filters.addEventListener('click', function (e) {
+      var b = e.target.closest('.filter');
+      if (!b) return;
+      state.type = b.dataset.type;
+      update();
+    });
+
+    // Debounce search so we filter after typing pauses, not on every key.
+    var timer;
+    els.search.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        state.q = els.search.value.trim();
+        update();
+      }, 120);
+    });
+
+    els.reset.addEventListener('click', function () {
+      state.type = 'All';
+      state.q = '';
+      els.search.value = '';
+      update();
+      els.filters.querySelector('.filter').focus();
+    });
+
+    els.list.addEventListener('click', function (e) {
+      var li = e.target.closest('.work-item');
+      if (li) openProject(li.dataset.id);
+    });
+
+    // Close dialog via the X button or a click on the backdrop.
+    els.dialog.addEventListener('click', function (e) {
+      if (e.target === els.dialog || e.target.closest('[data-close]')) els.dialog.close();
+    });
+  }
+
+  return {
+    init: init,
+    open: openProject,
+    filter: function (type) { state.type = type; update(); }
+  };
+})();
+
+</script>
+  
+  
+  <script>
+/* ==============================================================
+   main.js — fills the page from content.js and starts features
+   --------------------------------------------------------------
+   Runs last. Order matters:
+     1. Bind simple text (name, headline, facts) into the HTML.
+     2. Build the About section (bio, skills, timeline).
+     3. Start each feature module.
+     4. Wire up the mobile menu and the active-section highlight.
+   ============================================================== */
+
+(function () {
+  'use strict';
+
+  var C = window.CONTENT;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- 1. Simple text bindings ----------
+  // Any element with data-bind="key" gets CONTENT[key] as its text.
+  document.querySelectorAll('[data-bind]').forEach(function (el) {
+    var v = C[el.dataset.bind];
+    if (v != null) el.textContent = v;
+  });
+  document.getElementById('github-link').href = C.github;
+  document.title =C.name + ' | ' + C.heroLine1 + ' ' + C.heroLine2;
+
+  // ---------- 2. About section ----------
+  document.getElementById('about-bio').innerHTML =
+    C.bio.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+
+  document.getElementById('skills').innerHTML = C.skills.map(function (g) {
+    return '<div class="skill-group"><h4>' + esc(g.group) + '</h4><ul class="tag-list">' +
+      g.items.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') +
+      '</ul></div>';
+  }).join('');
+
+  document.getElementById('timeline').innerHTML = C.timeline.map(function (t) {
+    return '<li>' + (t.year ? '<p class="tl-year">' + esc(t.year) + '</p>' : '') +
+      '<p class="tl-title">' + esc(t.title) + '</p>' +
+      '<p class="tl-text">' + esc(t.text) + '</p></li>';
+  }).join('');
+
+  // ---------- 3. Features ----------
+  window.Settings.initUI();
+  window.Lens.init();
+  window.Work.init(C.projects);
+
+
+  // ---------- 4a. Mobile menu ----------
+  var toggle = document.querySelector('.nav-toggle');
+  var navList = document.getElementById('nav-list');
+
+  function setMenu(open) {
+    toggle.setAttribute('aria-expanded', String(open));
+    navList.classList.toggle('is-open', open);
+  }
+  toggle.addEventListener('click', function () {
+    setMenu(toggle.getAttribute('aria-expanded') !== 'true');
+  });
+  // Close after choosing a link, or on Escape.
+  navList.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      setMenu(false);
+      toggle.focus();
+    }
+  });
+
+  // ---------- 4b. Highlight the nav link for the section on screen ----------
+  var links = {};
+  navList.querySelectorAll('a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      Object.keys(links).forEach(function (k) { links[k].removeAttribute('aria-current'); });
+      // The hero has no nav link, so reaching it simply clears the highlight.
+      var link = links[entry.target.id];
+      if (link) link.setAttribute('aria-current', 'true');
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+
+  Object.keys(links).forEach(function (id) {
+    var section = document.getElementById(id);
+    if (section) spy.observe(section);
+  });
+  spy.observe(document.querySelector('.hero'));
+})();
+
+</script>
+</body>
+</html>
